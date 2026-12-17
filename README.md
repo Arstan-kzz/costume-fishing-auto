@@ -1,4 +1,4 @@
-# Costume Fishing Auto (Alpha 0.1)
+# Costume Fishing Auto (Alpha 0.2)
 
 Mod client Fabric (Minecraft 1.21.10, butuh Fabric API) untuk Costume Fishing di Crispy Network.
 
@@ -9,12 +9,13 @@ Mod client Fabric (Minecraft 1.21.10, butuh Fabric API) untuk Costume Fishing di
 4. Tekan **K** lagi untuk berhenti.
 
 ## Alur
-`DON'T REEL IN!` -> tekan Shift tiap 2 detik -> `SNEAK NOW` -> tekan Shift sekali -> notifikasi tangkapan -> klik kanan otomatis -> ulangi.
+`DON'T REEL IN!` -> tekan Shift tiap 2 detik -> `SNEAK NOW` -> tekan Shift berkali-kali (tiap 0,3 detik) -> notifikasi tangkapan -> klik kanan otomatis -> ulangi.
 
 Jika notifikasi tidak dikenali, mod melempar ulang 15 detik setelah `SNEAK NOW`.
 
 ## Pengaturan
 `config/costume-fishing-auto.properties` dibuat saat game pertama dijalankan. Dibaca ulang setiap mod diaktifkan.
+`interval_tarik_tick` mengatur kecepatan Shift saat menarik (6 tick = 0,3 detik).
 Sesuaikan `kata_hasil_tangkapan` (pisahkan dengan `|`) dengan pesan tangkapan di server.
 
 Tekan **L** untuk mencatat semua teks dari server ke `logs/latest.log` (baris `DEBUG`).

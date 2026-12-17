@@ -41,6 +41,7 @@ public class FishingController {
 	private int spamInterval = 40;
 	private int recastDelay = 20;
 	private int resultTimeout = 300;
+	private int pullInterval = 6;
 
 	public void loadConfig() {
 		Path file = FabricLoader.getInstance().getConfigDir().resolve("costume-fishing-auto.properties");
@@ -50,6 +51,7 @@ public class FishingController {
 		p.setProperty("kata_hasil_tangkapan", "you caught|you have caught|kamu mendapatkan|kamu menangkap|berhasil menangkap");
 		p.setProperty("interval_shift_tick", "40");
 		p.setProperty("jeda_lempar_ulang_tick", "20");
+		p.setProperty("interval_tarik_tick", "6");
 		p.setProperty("batas_tunggu_hasil_tick", "300");
 		try {
 			if (Files.exists(file)) {
@@ -72,6 +74,7 @@ public class FishingController {
 			if (!normalized.isEmpty()) catchKeywords.add(normalized);
 		}
 		spamInterval = Math.max(HOLD_TICKS + 1, number(p, "interval_shift_tick", 40));
+		pullInterval = Math.max(2, number(p, "interval_tarik_tick", 6));
 		recastDelay = Math.max(1, number(p, "jeda_lempar_ulang_tick", 20));
 		resultTimeout = Math.max(20, number(p, "batas_tunggu_hasil_tick", 300));
 	}
@@ -162,15 +165,21 @@ public class FishingController {
 		switch (state) {
 			case SPAM -> {
 				if (spamTimer-- <= 0) {
-					press(client);
+					press(client, HOLD_TICKS);
 					spamTimer = spamInterval - 1;
 				}
 				// Pengaman: prompt berikutnya tidak pernah datang (ikan lepas).
 				if (stateTicks > 20 * 120) setState(State.WAIT_PROMPT);
 			}
 			case PULL -> {
-				if (spamTimer >= 0 && spamTimer-- == 0) press(client);
-				if (stateTicks > resultTimeout) setState(State.RECAST);
+				if (spamTimer-- <= 0) {
+					press(client, pullInterval / 2);
+					spamTimer = pullInterval - 1;
+				}
+				if (stateTicks > resultTimeout) {
+					release(client);
+					setState(State.RECAST);
+				}
 			}
 			case RECAST -> {
 				// Tunggu kalau ada menu/chat yang terbuka.
@@ -183,9 +192,9 @@ public class FishingController {
 		}
 	}
 
-	private void press(Minecraft client) {
+	private void press(Minecraft client, int ticks) {
 		client.options.keyShift.setDown(true);
-		holdTicks = HOLD_TICKS;
+		holdTicks = ticks;
 	}
 
 	private void release(Minecraft client) {

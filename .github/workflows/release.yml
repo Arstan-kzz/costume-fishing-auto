@@ -18,10 +18,10 @@ jobs:
           distribution: 'microsoft'
       - name: build
         run: chmod +x ./gradlew && ./gradlew build
-      - name: buat release Alpha 0.1
+      - name: buat release Alpha 0.2
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.1-alpha build/libs/costume-fishing-auto-0.1.0-alpha.jar \
-            --target "$GITHUB_SHA" --prerelease --title "Alpha 0.1" \
-            --notes "Rilis alpha pertama. Fabric 1.21.10, butuh Fabric API."
+          gh release create v0.2-alpha build/libs/costume-fishing-auto-0.2.0-alpha.jar \
+            --target "$GITHUB_SHA" --prerelease --title "Alpha 0.2" \
+            --notes "SNEAK NOW sekarang menekan Shift berkali-kali. Fabric 1.21.10, butuh Fabric API."
