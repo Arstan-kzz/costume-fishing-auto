@@ -1,0 +1,38 @@
+{
+	"schemaVersion": 1,
+	"id": "costume-fishing-auto",
+	"version": "${version}",
+	"name": "costume-fishing-auto",
+	"description": "This is an example description! Tell everyone what your mod is about!",
+	"authors": [
+		"Me!"
+	],
+	"contact": {
+		"homepage": "https://fabricmc.net/",
+		"sources": "https://github.com/FabricMC/fabric-example-mod"
+	},
+	"license": "CC0-1.0",
+	"icon": "assets/costume-fishing-auto/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.arstan.costumefishing.CostumeFishingAuto"
+		],
+		"client": [
+			"com.arstan.costumefishing.client.CostumeFishingAutoClient"
+		]
+	},
+	"mixins": [
+		"costume-fishing-auto.mixins.json",
+		{
+			"config": "costume-fishing-auto.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~1.21.10",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
