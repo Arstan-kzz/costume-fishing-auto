@@ -3,7 +3,9 @@
 	"package": "com.arstan.costumefishing.client.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"client": [
-		"ExampleClientMixin"
+		"MinecraftInvoker",
+		"BossHealthOverlayAccessor",
+		"TitleMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -1,0 +1,27 @@
+name: release
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: build
+        run: chmod +x ./gradlew && ./gradlew build
+      - name: buat release Alpha 0.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.1-alpha build/libs/costume-fishing-auto-0.1.0-alpha.jar \
+            --target "$GITHUB_SHA" --prerelease --title "Alpha 0.1" \
+            --notes "Rilis alpha pertama. Fabric 1.21.10, butuh Fabric API."

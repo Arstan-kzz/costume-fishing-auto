@@ -1,0 +1,204 @@
+package com.arstan.costumefishing.client;
+
+import com.arstan.costumefishing.client.mixin.BossHealthOverlayAccessor;
+import com.arstan.costumefishing.client.mixin.MinecraftInvoker;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.BossEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Properties;
+
+public class FishingController {
+	private static final Logger LOGGER = LoggerFactory.getLogger("costume-fishing-auto");
+	/** Lama Shift ditahan untuk satu kali tekan. */
+	private static final int HOLD_TICKS = 4;
+
+	private enum State { WAIT_PROMPT, SPAM, PULL, RECAST }
+
+	private boolean enabled;
+	private boolean debug;
+	private State state = State.WAIT_PROMPT;
+	private int stateTicks;
+	private int spamTimer;
+	private int holdTicks;
+	private Boolean savedToggleCrouch;
+	private String lastLogged = "";
+
+	private String waitPrompt = "DON'T REEL IN";
+	private String pullPrompt = "SNEAK NOW";
+	private List<String> catchKeywords = new ArrayList<>();
+	private int spamInterval = 40;
+	private int recastDelay = 20;
+	private int resultTimeout = 300;
+
+	public void loadConfig() {
+		Path file = FabricLoader.getInstance().getConfigDir().resolve("costume-fishing-auto.properties");
+		Properties p = new Properties();
+		p.setProperty("prompt_tunggu", "DON'T REEL IN");
+		p.setProperty("prompt_tarik", "SNEAK NOW");
+		p.setProperty("kata_hasil_tangkapan", "you caught|you have caught|kamu mendapatkan|kamu menangkap|berhasil menangkap");
+		p.setProperty("interval_shift_tick", "40");
+		p.setProperty("jeda_lempar_ulang_tick", "20");
+		p.setProperty("batas_tunggu_hasil_tick", "300");
+		try {
+			if (Files.exists(file)) {
+				try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+					p.load(reader);
+				}
+			} else {
+				try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+					p.store(writer, "Costume Fishing Auto (20 tick = 1 detik)");
+				}
+			}
+		} catch (IOException e) {
+			LOGGER.warn("Gagal membaca/menulis config", e);
+		}
+		waitPrompt = TextNormalizer.normalize(p.getProperty("prompt_tunggu"));
+		pullPrompt = TextNormalizer.normalize(p.getProperty("prompt_tarik"));
+		catchKeywords = new ArrayList<>();
+		for (String keyword : p.getProperty("kata_hasil_tangkapan").split("\\|")) {
+			String normalized = TextNormalizer.normalize(keyword);
+			if (!normalized.isEmpty()) catchKeywords.add(normalized);
+		}
+		spamInterval = Math.max(HOLD_TICKS + 1, number(p, "interval_shift_tick", 40));
+		recastDelay = Math.max(1, number(p, "jeda_lempar_ulang_tick", 20));
+		resultTimeout = Math.max(20, number(p, "batas_tunggu_hasil_tick", 300));
+	}
+
+	private static int number(Properties p, String key, int fallback) {
+		try {
+			return Integer.parseInt(p.getProperty(key).trim());
+		} catch (NumberFormatException e) {
+			return fallback;
+		}
+	}
+
+	public void toggle(Minecraft client) {
+		if (enabled) {
+			stop(client);
+			say(client, "Auto Fishing: OFF");
+			return;
+		}
+		loadConfig();
+		enabled = true;
+		setState(State.WAIT_PROMPT);
+		// Mode "Sneak: Toggle" membuat tekan/lepas tidak bekerja, jadi dipaksa Hold selama mod aktif.
+		savedToggleCrouch = client.options.toggleCrouch().get();
+		client.options.toggleCrouch().set(false);
+		say(client, "Auto Fishing: ON - klik kanan sekali untuk mulai");
+	}
+
+	public void stop(Minecraft client) {
+		if (!enabled) return;
+		enabled = false;
+		release(client);
+		if (savedToggleCrouch != null) client.options.toggleCrouch().set(savedToggleCrouch);
+		savedToggleCrouch = null;
+	}
+
+	public void toggleDebug(Minecraft client) {
+		debug = !debug;
+		lastLogged = "";
+		say(client, "Debug teks server: " + (debug ? "ON (lihat logs/latest.log)" : "OFF"));
+	}
+
+	/** Dipanggil untuk semua teks dari server (chat, actionbar, title, subtitle, bossbar). */
+	public void onText(String source, Component message) {
+		String text = TextNormalizer.normalize(message.getString());
+		if (text.isEmpty()) return;
+
+		if (debug) {
+			String line = "[" + source + "] " + message.getString();
+			if (!line.equals(lastLogged)) {
+				lastLogged = line;
+				LOGGER.info("DEBUG {}", line);
+			}
+		}
+		if (!enabled || state == State.RECAST) return;
+
+		if (text.contains(pullPrompt)) {
+			if (state != State.PULL) {
+				setState(State.PULL);
+				// Lepas dulu kalau Shift sedang ditahan, lalu tekan lagi di tick berikutnya.
+				spamTimer = holdTicks > 0 ? 2 : 0;
+				release(Minecraft.getInstance());
+			}
+		} else if (text.contains(waitPrompt)) {
+			if (state != State.SPAM) {
+				setState(State.SPAM);
+				spamTimer = 0;
+			}
+		} else if (state != State.WAIT_PROMPT && !source.equals("bossbar")
+				&& catchKeywords.stream().anyMatch(text::contains)) {
+			release(Minecraft.getInstance());
+			setState(State.RECAST);
+		}
+	}
+
+	public void tick(Minecraft client) {
+		if (client.player == null || client.level == null) return;
+
+		if (enabled || debug) {
+			for (BossEvent boss : ((BossHealthOverlayAccessor) client.gui.getBossOverlay()).costumefishing$getEvents().values()) {
+				onText("bossbar", boss.getName());
+			}
+		}
+		if (!enabled) return;
+
+		stateTicks++;
+		if (holdTicks > 0 && --holdTicks == 0) client.options.keyShift.setDown(false);
+
+		switch (state) {
+			case SPAM -> {
+				if (spamTimer-- <= 0) {
+					press(client);
+					spamTimer = spamInterval - 1;
+				}
+				// Pengaman: prompt berikutnya tidak pernah datang (ikan lepas).
+				if (stateTicks > 20 * 120) setState(State.WAIT_PROMPT);
+			}
+			case PULL -> {
+				if (spamTimer >= 0 && spamTimer-- == 0) press(client);
+				if (stateTicks > resultTimeout) setState(State.RECAST);
+			}
+			case RECAST -> {
+				// Tunggu kalau ada menu/chat yang terbuka.
+				if (stateTicks >= recastDelay && client.screen == null) {
+					((MinecraftInvoker) client).costumefishing$startUseItem();
+					setState(State.WAIT_PROMPT);
+				}
+			}
+			case WAIT_PROMPT -> { }
+		}
+	}
+
+	private void press(Minecraft client) {
+		client.options.keyShift.setDown(true);
+		holdTicks = HOLD_TICKS;
+	}
+
+	private void release(Minecraft client) {
+		client.options.keyShift.setDown(false);
+		holdTicks = 0;
+	}
+
+	private void setState(State next) {
+		state = next;
+		stateTicks = 0;
+	}
+
+	private static void say(Minecraft client, String message) {
+		if (client.player != null) client.player.displayClientMessage(Component.literal(message), true);
+	}
+}

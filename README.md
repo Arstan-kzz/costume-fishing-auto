@@ -1,9 +1,25 @@
-# costume-fishing-auto
+# Costume Fishing Auto (Alpha 0.1)
 
-## Setup
+Mod client Fabric (Minecraft 1.21.10, butuh Fabric API) untuk Costume Fishing di Crispy Network.
 
-For setup instructions, please see the [Fabric Documentation page](https://docs.fabricmc.net/develop/getting-started/creating-a-project#setting-up) related to the IDE that you are using.
+## Cara pakai
+1. Pasang jar dan Fabric API ke folder `mods`.
+2. Di server, tekan **K** untuk mengaktifkan.
+3. Klik kanan sekali secara manual.
+4. Tekan **K** lagi untuk berhenti.
 
-## License
+## Alur
+`DON'T REEL IN!` -> tekan Shift tiap 2 detik -> `SNEAK NOW` -> tekan Shift sekali -> notifikasi tangkapan -> klik kanan otomatis -> ulangi.
 
-This template is available under the CC0 license. Feel free to learn from it and incorporate it in your own projects.
+Jika notifikasi tidak dikenali, mod melempar ulang 15 detik setelah `SNEAK NOW`.
+
+## Pengaturan
+`config/costume-fishing-auto.properties` dibuat saat game pertama dijalankan. Dibaca ulang setiap mod diaktifkan.
+Sesuaikan `kata_hasil_tangkapan` (pisahkan dengan `|`) dengan pesan tangkapan di server.
+
+Tekan **L** untuk mencatat semua teks dari server ke `logs/latest.log` (baris `DEBUG`).
+
+Cek aturan server soal auto fishing/macro sebelum memakai mod ini.
+
+## Lisensi
+CC0.

@@ -2,32 +2,24 @@
 	"schemaVersion": 1,
 	"id": "costume-fishing-auto",
 	"version": "${version}",
-	"name": "costume-fishing-auto",
-	"description": "This is an example description! Tell everyone what your mod is about!",
+	"name": "Costume Fishing Auto",
+	"description": "Auto Fishing untuk Costume Fishing di Crispy Network.",
 	"authors": [
-		"Me!"
+		"Arstan-kzz"
 	],
 	"contact": {
-		"homepage": "https://fabricmc.net/",
-		"sources": "https://github.com/FabricMC/fabric-example-mod"
+		"sources": "https://github.com/Arstan-kzz/costume-fishing-auto"
 	},
 	"license": "CC0-1.0",
 	"icon": "assets/costume-fishing-auto/icon.png",
-	"environment": "*",
+	"environment": "client",
 	"entrypoints": {
-		"main": [
-			"com.arstan.costumefishing.CostumeFishingAuto"
-		],
 		"client": [
 			"com.arstan.costumefishing.client.CostumeFishingAutoClient"
 		]
 	},
 	"mixins": [
-		"costume-fishing-auto.mixins.json",
-		{
-			"config": "costume-fishing-auto.client.mixins.json",
-			"environment": "client"
-		}
+		"costume-fishing-auto.client.mixins.json"
 	],
 	"depends": {
 		"fabricloader": ">=0.20.1",
