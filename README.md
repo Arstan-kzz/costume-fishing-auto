@@ -1,4 +1,4 @@
-# Costume Fishing Auto (Alpha 0.4)
+# Costume Fishing Auto (Alpha 0.5)
 
 Mod client Fabric (Minecraft 1.21.10, butuh Fabric API) untuk Costume Fishing di Crispy Network.
 
