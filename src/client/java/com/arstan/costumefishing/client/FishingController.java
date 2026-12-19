@@ -57,7 +57,7 @@ public class FishingController {
 		p.setProperty("jeda_lempar_ulang_tick", "20");
 		p.setProperty("interval_tarik_tick", "6");
 		p.setProperty("batas_tunggu_hasil_tick", "300");
-		p.setProperty("prompt_hook", "RIGHT CLICK NOW|RIGHTCLICK TO HOOK|STRIKE");
+		p.setProperty("prompt_hook", "RIGHT CLICK NOW");
 		p.setProperty("batas_setelah_hook_tick", "100");
 		try {
 			if (Files.exists(file)) {

@@ -9,7 +9,7 @@ Mod client Fabric (Minecraft 1.21.10, butuh Fabric API) untuk Costume Fishing di
 4. Tekan **K** lagi untuk berhenti.
 
 ## Alur
-`STRIKE! Press RIGHT-CLICK to Hook!` / `RIGHT CLICK NOW!` -> klik kanan otomatis. Lalu (jika ada, costume fishing):
+`RIGHT CLICK NOW!` -> klik kanan otomatis. Lalu (jika ada, costume fishing):
 `DON'T REEL IN!` -> tekan Shift tiap 2 detik -> `SNEAK NOW` -> tekan Shift berkali-kali (tiap 0,3 detik) -> notifikasi tangkapan -> klik kanan otomatis -> ulangi.
 
 Jika notifikasi tidak dikenali, mod melempar ulang 15 detik setelah `SNEAK NOW`.
