@@ -1,1 +1,1 @@
-Alpha 0.3: mod klik kanan otomatis saat prompt `RIGHT CLICK NOW!` muncul. Tambah perintah `/cfa` (ON/OFF) dan `/cfa debug`. Fabric 1.21.10, butuh Fabric API.
+Alpha 0.4: setelah klik kanan `RIGHT CLICK NOW!`, mod diam selama hitung mundur 3-2-1 lalu spam Shift (jongkok) sampai selesai, kemudian lempar ulang. Atur lama hitung mundur lewat `hitung_mundur_tick` di config. Fabric 1.21.10, butuh Fabric API.

@@ -43,7 +43,7 @@ public class FishingController {
 	private int resultTimeout = 300;
 	private int pullInterval = 6;
 	private List<String> hookKeywords = new ArrayList<>();
-	private int afterHookTimeout = 100;
+	private int countdownTicks = 70;
 	private int hookCooldown;
 	private boolean hookRequested;
 
@@ -58,7 +58,7 @@ public class FishingController {
 		p.setProperty("interval_tarik_tick", "6");
 		p.setProperty("batas_tunggu_hasil_tick", "300");
 		p.setProperty("prompt_hook", "RIGHT CLICK NOW");
-		p.setProperty("batas_setelah_hook_tick", "100");
+		p.setProperty("hitung_mundur_tick", "70");
 		try {
 			if (Files.exists(file)) {
 				try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
@@ -84,7 +84,7 @@ public class FishingController {
 			String normalized = TextNormalizer.normalize(keyword);
 			if (!normalized.isEmpty()) hookKeywords.add(normalized);
 		}
-		afterHookTimeout = Math.max(20, number(p, "batas_setelah_hook_tick", 100));
+		countdownTicks = Math.max(0, number(p, "hitung_mundur_tick", 70));
 		spamInterval = Math.max(HOLD_TICKS + 1, number(p, "interval_shift_tick", 40));
 		pullInterval = Math.max(2, number(p, "interval_tarik_tick", 6));
 		recastDelay = Math.max(1, number(p, "jeda_lempar_ulang_tick", 20));
@@ -151,7 +151,7 @@ public class FishingController {
 				spamTimer = holdTicks > 0 ? 2 : 0;
 				release(Minecraft.getInstance());
 			}
-		} else if (text.contains(waitPrompt)) {
+		} else if (text.contains(waitPrompt) && state != State.AFTER_HOOK) {
 			if (state != State.SPAM) {
 				setState(State.SPAM);
 				spamTimer = 0;
@@ -217,8 +217,11 @@ public class FishingController {
 				}
 			}
 			case AFTER_HOOK -> {
-				// Kalau tidak ada prompt/teks lanjutan, anggap selesai lalu lempar ulang.
-				if (stateTicks > afterHookTimeout) setState(State.RECAST);
+				// Hitung mundur 3-2-1: diam saja, setelah itu spam Shift (jongkok).
+				if (stateTicks >= countdownTicks) {
+					setState(State.PULL);
+					spamTimer = 0;
+				}
 			}
 			case WAIT_PROMPT -> { }
 		}
