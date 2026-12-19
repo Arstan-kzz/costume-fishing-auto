@@ -24,7 +24,7 @@ public class FishingController {
 	/** Lama Shift ditahan untuk satu kali tekan. */
 	private static final int HOLD_TICKS = 4;
 
-	private enum State { WAIT_PROMPT, SPAM, PULL, RECAST }
+	private enum State { WAIT_PROMPT, AFTER_HOOK, SPAM, PULL, RECAST }
 
 	private boolean enabled;
 	private boolean debug;
@@ -42,6 +42,10 @@ public class FishingController {
 	private int recastDelay = 20;
 	private int resultTimeout = 300;
 	private int pullInterval = 6;
+	private List<String> hookKeywords = new ArrayList<>();
+	private int afterHookTimeout = 100;
+	private int hookCooldown;
+	private boolean hookRequested;
 
 	public void loadConfig() {
 		Path file = FabricLoader.getInstance().getConfigDir().resolve("costume-fishing-auto.properties");
@@ -53,6 +57,8 @@ public class FishingController {
 		p.setProperty("jeda_lempar_ulang_tick", "20");
 		p.setProperty("interval_tarik_tick", "6");
 		p.setProperty("batas_tunggu_hasil_tick", "300");
+		p.setProperty("prompt_hook", "RIGHT CLICK NOW|RIGHTCLICK TO HOOK|STRIKE");
+		p.setProperty("batas_setelah_hook_tick", "100");
 		try {
 			if (Files.exists(file)) {
 				try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
@@ -73,6 +79,12 @@ public class FishingController {
 			String normalized = TextNormalizer.normalize(keyword);
 			if (!normalized.isEmpty()) catchKeywords.add(normalized);
 		}
+		hookKeywords = new ArrayList<>();
+		for (String keyword : p.getProperty("prompt_hook").split("\\|")) {
+			String normalized = TextNormalizer.normalize(keyword);
+			if (!normalized.isEmpty()) hookKeywords.add(normalized);
+		}
+		afterHookTimeout = Math.max(20, number(p, "batas_setelah_hook_tick", 100));
 		spamInterval = Math.max(HOLD_TICKS + 1, number(p, "interval_shift_tick", 40));
 		pullInterval = Math.max(2, number(p, "interval_tarik_tick", 6));
 		recastDelay = Math.max(1, number(p, "jeda_lempar_ulang_tick", 20));
@@ -96,6 +108,8 @@ public class FishingController {
 		loadConfig();
 		enabled = true;
 		setState(State.WAIT_PROMPT);
+		hookCooldown = 0;
+		hookRequested = false;
 		// Mode "Sneak: Toggle" membuat tekan/lepas tidak bekerja, jadi dipaksa Hold selama mod aktif.
 		savedToggleCrouch = client.options.toggleCrouch().get();
 		client.options.toggleCrouch().set(false);
@@ -142,6 +156,10 @@ public class FishingController {
 				setState(State.SPAM);
 				spamTimer = 0;
 			}
+		} else if (state == State.WAIT_PROMPT && hookCooldown <= 0 && !source.equals("chat")
+				&& hookKeywords.stream().anyMatch(text::contains)) {
+			// "STRIKE! Press RIGHT-CLICK to Hook!" -> klik kanan dilakukan di tick berikutnya.
+			hookRequested = true;
 		} else if (state != State.WAIT_PROMPT && !source.equals("bossbar")
 				&& catchKeywords.stream().anyMatch(text::contains)) {
 			release(Minecraft.getInstance());
@@ -160,6 +178,15 @@ public class FishingController {
 		if (!enabled) return;
 
 		stateTicks++;
+		if (hookCooldown > 0) hookCooldown--;
+		if (hookRequested) {
+			hookRequested = false;
+			if (state == State.WAIT_PROMPT && client.screen == null) {
+				((MinecraftInvoker) client).costumefishing$startUseItem();
+				hookCooldown = 40;
+				setState(State.AFTER_HOOK);
+			}
+		}
 		if (holdTicks > 0 && --holdTicks == 0) client.options.keyShift.setDown(false);
 
 		switch (state) {
@@ -185,8 +212,13 @@ public class FishingController {
 				// Tunggu kalau ada menu/chat yang terbuka.
 				if (stateTicks >= recastDelay && client.screen == null) {
 					((MinecraftInvoker) client).costumefishing$startUseItem();
+					hookCooldown = 40;
 					setState(State.WAIT_PROMPT);
 				}
+			}
+			case AFTER_HOOK -> {
+				// Kalau tidak ada prompt/teks lanjutan, anggap selesai lalu lempar ulang.
+				if (stateTicks > afterHookTimeout) setState(State.RECAST);
 			}
 			case WAIT_PROMPT -> { }
 		}
