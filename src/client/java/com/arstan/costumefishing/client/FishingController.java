@@ -25,6 +25,8 @@ public class FishingController {
 	private static final Logger LOGGER = LoggerFactory.getLogger("costume-fishing-auto");
 	/** Lama Shift ditahan untuk satu kali tekan. */
 	private static final int HOLD_TICKS = 4;
+	/** Tali pancing harus hilang selama ini (tick) sebelum dianggap selesai. */
+	private static final int GONE_TICKS = 6;
 
 	private static final String CONFIG_VERSION = "3";
 
@@ -51,6 +53,9 @@ public class FishingController {
 	private int countdownTicks = 0;
 	private int hookCooldown;
 	private boolean hookRequested;
+	private boolean bobberSeen;
+	private boolean lastBobber;
+	private int goneTicks;
 
 	public void loadConfig() {
 		Path file = FabricLoader.getInstance().getConfigDir().resolve("costume-fishing-auto.properties");
@@ -130,6 +135,8 @@ public class FishingController {
 		setState(State.WAIT_PROMPT);
 		hookCooldown = 0;
 		hookRequested = false;
+		bobberSeen = false;
+		goneTicks = 0;
 		// Mode "Sneak: Toggle" membuat tekan/lepas tidak bekerja, jadi dipaksa Hold selama mod aktif.
 		savedToggleCrouch = client.options.toggleCrouch().get();
 		client.options.toggleCrouch().set(false);
@@ -215,10 +222,29 @@ public class FishingController {
 			if (state == State.WAIT_PROMPT && client.screen == null) {
 				((MinecraftInvoker) client).costumefishing$startUseItem();
 				hookCooldown = 40;
+				bobberSeen = false;
+				goneTicks = 0;
 				setState(State.AFTER_HOOK);
 			}
 		}
 		if (holdTicks > 0 && --holdTicks == 0) client.options.keyShift.setDown(false);
+
+		// Sinyal utama "selesai": tali pancing hilang (ikan tertangkap atau lepas), apa pun rarity/costume-nya.
+		if (state != State.RECAST) {
+			boolean hasBobber = client.player.fishing != null;
+			if (debug && hasBobber != lastBobber) {
+				LOGGER.info("DEBUG [mod] tali pancing {} (state={})", hasBobber ? "ADA" : "HILANG", state);
+			}
+			lastBobber = hasBobber;
+			if (hasBobber) {
+				bobberSeen = true;
+				goneTicks = 0;
+			} else if (bobberSeen && ++goneTicks >= GONE_TICKS) {
+				release(client);
+				setState(State.RECAST);
+				return;
+			}
+		}
 
 		switch (state) {
 			case SPAM -> {
@@ -244,6 +270,8 @@ public class FishingController {
 				if (stateTicks >= recastDelay && client.screen == null) {
 					((MinecraftInvoker) client).costumefishing$startUseItem();
 					hookCooldown = 40;
+					bobberSeen = false;
+					goneTicks = 0;
 					setState(State.WAIT_PROMPT);
 				}
 			}
@@ -269,6 +297,7 @@ public class FishingController {
 	}
 
 	private void setState(State next) {
+		if (debug) LOGGER.info("DEBUG [mod] {} -> {}", state, next);
 		state = next;
 		stateTicks = 0;
 	}

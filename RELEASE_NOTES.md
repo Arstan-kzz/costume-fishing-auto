@@ -1,1 +1,1 @@
-Alpha 0.6: spam Shift jauh lebih cepat (10x per detik) dan langsung mulai setelah klik kanan. Layar `IT GOT AWAY!` kini dikenali sehingga mod langsung lempar ulang. Pesan hasil tangkapan `Just another catch` dikenali. Config lama otomatis diganti dengan nilai bawaan baru. Fabric 1.21.10, butuh Fabric API.
+Alpha 0.7: deteksi "selesai" kini lewat tali pancing, bukan teks. Begitu tali hilang (ikan tertangkap atau lepas, rarity/costume apa pun), mod langsung lempar ulang. Teks tetap dipakai sebagai cadangan. Fabric 1.21.10, butuh Fabric API.
