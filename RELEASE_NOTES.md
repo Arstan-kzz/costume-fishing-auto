@@ -1,1 +1,1 @@
-Alpha 0.5: perbaikan "Incompatible mods": mod sekarang jalan di Fabric Loader 0.16.0 atau lebih baru (sebelumnya wajib 0.20.1). Fabric 1.21.10, butuh Fabric API.
+Alpha 0.6: spam Shift jauh lebih cepat (10x per detik) dan langsung mulai setelah klik kanan. Layar `IT GOT AWAY!` kini dikenali sehingga mod langsung lempar ulang. Pesan hasil tangkapan `Just another catch` dikenali. Config lama otomatis diganti dengan nilai bawaan baru. Fabric 1.21.10, butuh Fabric API.

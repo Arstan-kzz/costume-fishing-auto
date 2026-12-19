@@ -1,4 +1,4 @@
-# Costume Fishing Auto (Alpha 0.5)
+# Costume Fishing Auto (Alpha 0.6)
 
 Mod client Fabric (Minecraft 1.21.10, butuh Fabric API) untuk Costume Fishing di Crispy Network.
 
@@ -9,9 +9,9 @@ Mod client Fabric (Minecraft 1.21.10, butuh Fabric API) untuk Costume Fishing di
 4. Tekan **K** lagi untuk berhenti.
 
 ## Alur
-Lempar kail (manual, sekali) -> tunggu -> `RIGHT CLICK NOW!` -> klik kanan otomatis -> hitung mundur 3-2-1 (diam) -> spam Shift (jongkok) -> selesai -> lempar ulang -> ulangi.
+Lempar kail (manual, sekali) -> tunggu -> `RIGHT CLICK NOW!` -> klik kanan otomatis -> spam Shift (jongkok) cepat -> selesai (atau `IT GOT AWAY!`) -> lempar ulang -> ulangi.
 
-Jika pesan hasil tangkapan tidak dikenali, spam berhenti dan mod melempar ulang 15 detik kemudian (`batas_tunggu_hasil_tick`).
+Jika hasil tangkapan tidak dikenali, spam berhenti dan mod melempar ulang setelah `batas_tunggu_hasil_tick` (200 tick = 10 detik).
 
 ## Pengaturan
 `config/costume-fishing-auto.properties` dibuat saat game pertama dijalankan. Dibaca ulang setiap mod diaktifkan.

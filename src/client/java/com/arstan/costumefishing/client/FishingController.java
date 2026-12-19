@@ -16,13 +16,17 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 
 public class FishingController {
 	private static final Logger LOGGER = LoggerFactory.getLogger("costume-fishing-auto");
 	/** Lama Shift ditahan untuk satu kali tekan. */
 	private static final int HOLD_TICKS = 4;
+
+	private static final String CONFIG_VERSION = "3";
 
 	private enum State { WAIT_PROMPT, AFTER_HOOK, SPAM, PULL, RECAST }
 
@@ -33,38 +37,49 @@ public class FishingController {
 	private int spamTimer;
 	private int holdTicks;
 	private Boolean savedToggleCrouch;
-	private String lastLogged = "";
+	private final Map<String, String> lastLogged = new HashMap<>();
 
 	private String waitPrompt = "DON'T REEL IN";
 	private String pullPrompt = "SNEAK NOW";
 	private List<String> catchKeywords = new ArrayList<>();
+	private List<String> failKeywords = new ArrayList<>();
 	private int spamInterval = 40;
-	private int recastDelay = 20;
-	private int resultTimeout = 300;
-	private int pullInterval = 6;
+	private int recastDelay = 10;
+	private int resultTimeout = 200;
+	private int pullInterval = 2;
 	private List<String> hookKeywords = new ArrayList<>();
-	private int countdownTicks = 70;
+	private int countdownTicks = 0;
 	private int hookCooldown;
 	private boolean hookRequested;
 
 	public void loadConfig() {
 		Path file = FabricLoader.getInstance().getConfigDir().resolve("costume-fishing-auto.properties");
 		Properties p = new Properties();
+		p.setProperty("versi_config", CONFIG_VERSION);
 		p.setProperty("prompt_tunggu", "DON'T REEL IN");
 		p.setProperty("prompt_tarik", "SNEAK NOW");
-		p.setProperty("kata_hasil_tangkapan", "you caught|you have caught|kamu mendapatkan|kamu menangkap|berhasil menangkap");
-		p.setProperty("interval_shift_tick", "40");
-		p.setProperty("jeda_lempar_ulang_tick", "20");
-		p.setProperty("interval_tarik_tick", "6");
-		p.setProperty("batas_tunggu_hasil_tick", "300");
 		p.setProperty("prompt_hook", "RIGHT CLICK NOW");
-		p.setProperty("hitung_mundur_tick", "70");
+		p.setProperty("kata_hasil_tangkapan", "just another catch|not too bad|you caught|you have caught");
+		p.setProperty("kata_ikan_lepas", "it got away|line snapped");
+		p.setProperty("hitung_mundur_tick", "0");
+		p.setProperty("interval_tarik_tick", "2");
+		p.setProperty("jeda_lempar_ulang_tick", "10");
+		p.setProperty("batas_tunggu_hasil_tick", "200");
+		p.setProperty("interval_shift_tick", "40");
 		try {
+			boolean write = true;
 			if (Files.exists(file)) {
+				Properties saved = new Properties();
 				try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-					p.load(reader);
+					saved.load(reader);
 				}
-			} else {
+				// Config dari versi mod lama ditimpa dengan nilai bawaan yang baru.
+				if (CONFIG_VERSION.equals(saved.getProperty("versi_config"))) {
+					p.putAll(saved);
+					write = false;
+				}
+			}
+			if (write) {
 				try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
 					p.store(writer, "Costume Fishing Auto (20 tick = 1 detik)");
 				}
@@ -79,16 +94,21 @@ public class FishingController {
 			String normalized = TextNormalizer.normalize(keyword);
 			if (!normalized.isEmpty()) catchKeywords.add(normalized);
 		}
+		failKeywords = new ArrayList<>();
+		for (String keyword : p.getProperty("kata_ikan_lepas").split("\\|")) {
+			String normalized = TextNormalizer.normalize(keyword);
+			if (!normalized.isEmpty()) failKeywords.add(normalized);
+		}
 		hookKeywords = new ArrayList<>();
 		for (String keyword : p.getProperty("prompt_hook").split("\\|")) {
 			String normalized = TextNormalizer.normalize(keyword);
 			if (!normalized.isEmpty()) hookKeywords.add(normalized);
 		}
-		countdownTicks = Math.max(0, number(p, "hitung_mundur_tick", 70));
+		countdownTicks = Math.max(0, number(p, "hitung_mundur_tick", 0));
 		spamInterval = Math.max(HOLD_TICKS + 1, number(p, "interval_shift_tick", 40));
-		pullInterval = Math.max(2, number(p, "interval_tarik_tick", 6));
-		recastDelay = Math.max(1, number(p, "jeda_lempar_ulang_tick", 20));
-		resultTimeout = Math.max(20, number(p, "batas_tunggu_hasil_tick", 300));
+		pullInterval = Math.max(2, number(p, "interval_tarik_tick", 2));
+		recastDelay = Math.max(1, number(p, "jeda_lempar_ulang_tick", 10));
+		resultTimeout = Math.max(20, number(p, "batas_tunggu_hasil_tick", 200));
 	}
 
 	private static int number(Properties p, String key, int fallback) {
@@ -126,7 +146,7 @@ public class FishingController {
 
 	public void toggleDebug(Minecraft client) {
 		debug = !debug;
-		lastLogged = "";
+		lastLogged.clear();
 		say(client, "Debug teks server: " + (debug ? "ON (lihat logs/latest.log)" : "OFF"));
 	}
 
@@ -136,13 +156,24 @@ public class FishingController {
 		if (text.isEmpty()) return;
 
 		if (debug) {
-			String line = "[" + source + "] " + message.getString();
-			if (!line.equals(lastLogged)) {
-				lastLogged = line;
-				LOGGER.info("DEBUG {}", line);
+			// Chat sudah tercatat oleh Minecraft sendiri; status bar (SF:) hanya noise.
+			if (!source.equals("chat") && !text.contains("SF ")) {
+				String line = message.getString();
+				if (!line.equals(lastLogged.put(source, line))) {
+					LOGGER.info("DEBUG [{}] {}", source, line);
+				}
 			}
 		}
 		if (!enabled || state == State.RECAST) return;
+		// Chat pemain lain (berformat "Nama » pesan") diabaikan.
+		if (source.equals("chat") && message.getString().contains("»")) return;
+
+		// "IT GOT AWAY!" -> langsung lempar ulang, tidak perlu menunggu timeout.
+		if (!source.equals("chat") && !source.equals("bossbar") && failKeywords.stream().anyMatch(text::contains)) {
+			release(Minecraft.getInstance());
+			setState(State.RECAST);
+			return;
+		}
 
 		if (text.contains(pullPrompt)) {
 			if (state != State.PULL) {
