@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.regex.Pattern;
 
 public class FishingController {
 	private static final Logger LOGGER = LoggerFactory.getLogger("costume-fishing-auto");
@@ -28,7 +29,9 @@ public class FishingController {
 	/** Tali pancing harus hilang selama ini (tick) sebelum dianggap selesai. */
 	private static final int GONE_TICKS = 6;
 
-	private static final String CONFIG_VERSION = "3";
+	private static final String CONFIG_VERSION = "4";
+	/** Subtitle hasil tangkapan, mis. "9324.5cm | COMMON" (sudah dinormalisasi). */
+	private static final Pattern CATCH_SIZE = Pattern.compile("\\dCM\\b");
 
 	private enum State { WAIT_PROMPT, AFTER_HOOK, SPAM, PULL, RECAST }
 
@@ -42,15 +45,18 @@ public class FishingController {
 	private final Map<String, String> lastLogged = new HashMap<>();
 
 	private String waitPrompt = "DON'T REEL IN";
-	private String pullPrompt = "SNEAK NOW";
+	private List<String> pullKeywords = new ArrayList<>();
 	private List<String> catchKeywords = new ArrayList<>();
 	private List<String> failKeywords = new ArrayList<>();
 	private int spamInterval = 40;
 	private int recastDelay = 10;
-	private int resultTimeout = 200;
-	private int pullInterval = 2;
+	private int resultTimeout = 300;
+	private int pullHold = 2;
+	private int pullGap = 1;
+	private int pressCount;
+	private int debugSneakLogs;
 	private List<String> hookKeywords = new ArrayList<>();
-	private int countdownTicks = 0;
+	private int countdownTicks = 200;
 	private int hookCooldown;
 	private boolean hookRequested;
 	private boolean bobberSeen;
@@ -62,14 +68,15 @@ public class FishingController {
 		Properties p = new Properties();
 		p.setProperty("versi_config", CONFIG_VERSION);
 		p.setProperty("prompt_tunggu", "DON'T REEL IN");
-		p.setProperty("prompt_tarik", "SNEAK NOW");
+		p.setProperty("prompt_tarik", "REEL IT IN|REPEATEDLY SNEAK|SNEAK NOW");
 		p.setProperty("prompt_hook", "RIGHT CLICK NOW");
 		p.setProperty("kata_hasil_tangkapan", "just another catch|not too bad|you caught|you have caught");
 		p.setProperty("kata_ikan_lepas", "it got away|line snapped");
-		p.setProperty("hitung_mundur_tick", "0");
-		p.setProperty("interval_tarik_tick", "2");
+		p.setProperty("batas_menunggu_reel_tick", "200");
+		p.setProperty("tahan_shift_tick", "2");
+		p.setProperty("jeda_shift_tick", "1");
 		p.setProperty("jeda_lempar_ulang_tick", "10");
-		p.setProperty("batas_tunggu_hasil_tick", "200");
+		p.setProperty("batas_tunggu_hasil_tick", "300");
 		p.setProperty("interval_shift_tick", "40");
 		try {
 			boolean write = true;
@@ -93,7 +100,11 @@ public class FishingController {
 			LOGGER.warn("Gagal membaca/menulis config", e);
 		}
 		waitPrompt = TextNormalizer.normalize(p.getProperty("prompt_tunggu"));
-		pullPrompt = TextNormalizer.normalize(p.getProperty("prompt_tarik"));
+		pullKeywords = new ArrayList<>();
+		for (String keyword : p.getProperty("prompt_tarik").split("\\|")) {
+			String normalized = TextNormalizer.normalize(keyword);
+			if (!normalized.isEmpty()) pullKeywords.add(normalized);
+		}
 		catchKeywords = new ArrayList<>();
 		for (String keyword : p.getProperty("kata_hasil_tangkapan").split("\\|")) {
 			String normalized = TextNormalizer.normalize(keyword);
@@ -109,11 +120,12 @@ public class FishingController {
 			String normalized = TextNormalizer.normalize(keyword);
 			if (!normalized.isEmpty()) hookKeywords.add(normalized);
 		}
-		countdownTicks = Math.max(0, number(p, "hitung_mundur_tick", 0));
+		countdownTicks = Math.max(20, number(p, "batas_menunggu_reel_tick", 200));
 		spamInterval = Math.max(HOLD_TICKS + 1, number(p, "interval_shift_tick", 40));
-		pullInterval = Math.max(2, number(p, "interval_tarik_tick", 2));
+		pullHold = Math.max(1, number(p, "tahan_shift_tick", 2));
+		pullGap = Math.max(1, number(p, "jeda_shift_tick", 1));
 		recastDelay = Math.max(1, number(p, "jeda_lempar_ulang_tick", 10));
-		resultTimeout = Math.max(20, number(p, "batas_tunggu_hasil_tick", 200));
+		resultTimeout = Math.max(20, number(p, "batas_tunggu_hasil_tick", 300));
 	}
 
 	private static int number(Properties p, String key, int fallback) {
@@ -176,13 +188,15 @@ public class FishingController {
 		if (source.equals("chat") && message.getString().contains("»")) return;
 
 		// "IT GOT AWAY!" -> langsung lempar ulang, tidak perlu menunggu timeout.
-		if (!source.equals("chat") && !source.equals("bossbar") && failKeywords.stream().anyMatch(text::contains)) {
+		boolean banner = !source.equals("chat") && !source.equals("bossbar");
+		// Subtitle hasil tangkapan ("9324.5cm | COMMON") = ikan selesai, apa pun nama/rarity-nya.
+		if (banner && (failKeywords.stream().anyMatch(text::contains) || CATCH_SIZE.matcher(text).find())) {
 			release(Minecraft.getInstance());
 			setState(State.RECAST);
 			return;
 		}
 
-		if (text.contains(pullPrompt)) {
+		if (pullKeywords.stream().anyMatch(text::contains)) {
 			if (state != State.PULL) {
 				setState(State.PULL);
 				// Lepas dulu kalau Shift sedang ditahan, lalu tekan lagi di tick berikutnya.
@@ -227,6 +241,10 @@ public class FishingController {
 				setState(State.AFTER_HOOK);
 			}
 		}
+		if (debug && debugSneakLogs > 0 && client.options.keyShift.isDown()) {
+			debugSneakLogs--;
+			LOGGER.info("DEBUG [mod] shift: tombol={} pemain-jongkok={}", client.options.keyShift.isDown(), client.player.isShiftKeyDown());
+		}
 		if (holdTicks > 0 && --holdTicks == 0) client.options.keyShift.setDown(false);
 
 		// Sinyal utama "selesai": tali pancing hilang (ikan tertangkap atau lepas), apa pun rarity/costume-nya.
@@ -257,8 +275,8 @@ public class FishingController {
 			}
 			case PULL -> {
 				if (spamTimer-- <= 0) {
-					press(client, pullInterval / 2);
-					spamTimer = pullInterval - 1;
+					press(client, pullHold);
+					spamTimer = pullHold + pullGap - 1;
 				}
 				if (stateTicks > resultTimeout) {
 					release(client);
@@ -289,6 +307,7 @@ public class FishingController {
 	private void press(Minecraft client, int ticks) {
 		client.options.keyShift.setDown(true);
 		holdTicks = ticks;
+		pressCount++;
 	}
 
 	private void release(Minecraft client) {
@@ -297,7 +316,11 @@ public class FishingController {
 	}
 
 	private void setState(State next) {
-		if (debug) LOGGER.info("DEBUG [mod] {} -> {}", state, next);
+		if (debug) LOGGER.info("DEBUG [mod] {} -> {} (shift ditekan {}x)", state, next, pressCount);
+		if (next == State.PULL) {
+			pressCount = 0;
+			debugSneakLogs = 6;
+		}
 		state = next;
 		stateTicks = 0;
 	}
