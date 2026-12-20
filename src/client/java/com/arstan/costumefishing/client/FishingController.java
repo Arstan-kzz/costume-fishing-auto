@@ -29,7 +29,7 @@ public class FishingController {
 	/** Tali pancing harus hilang selama ini (tick) sebelum dianggap selesai. */
 	private static final int GONE_TICKS = 6;
 
-	private static final String CONFIG_VERSION = "4";
+	private static final String CONFIG_VERSION = "5";
 	/** Subtitle hasil tangkapan, mis. "9324.5cm | COMMON" (sudah dinormalisasi). */
 	private static final Pattern CATCH_SIZE = Pattern.compile("\\dCM\\b");
 
@@ -49,14 +49,14 @@ public class FishingController {
 	private List<String> catchKeywords = new ArrayList<>();
 	private List<String> failKeywords = new ArrayList<>();
 	private int spamInterval = 40;
-	private int recastDelay = 10;
-	private int resultTimeout = 300;
+	private int recastDelay = 5;
+	private int resultTimeout = 400;
 	private int pullHold = 2;
 	private int pullGap = 1;
 	private int pressCount;
 	private int debugSneakLogs;
 	private List<String> hookKeywords = new ArrayList<>();
-	private int countdownTicks = 200;
+	private int countdownTicks = 0;
 	private int hookCooldown;
 	private boolean hookRequested;
 	private boolean bobberSeen;
@@ -72,11 +72,11 @@ public class FishingController {
 		p.setProperty("prompt_hook", "RIGHT CLICK NOW");
 		p.setProperty("kata_hasil_tangkapan", "just another catch|not too bad|you caught|you have caught");
 		p.setProperty("kata_ikan_lepas", "it got away|line snapped");
-		p.setProperty("batas_menunggu_reel_tick", "200");
+		p.setProperty("tunda_shift_tick", "0");
 		p.setProperty("tahan_shift_tick", "2");
 		p.setProperty("jeda_shift_tick", "1");
-		p.setProperty("jeda_lempar_ulang_tick", "10");
-		p.setProperty("batas_tunggu_hasil_tick", "300");
+		p.setProperty("jeda_lempar_ulang_tick", "5");
+		p.setProperty("batas_tunggu_hasil_tick", "400");
 		p.setProperty("interval_shift_tick", "40");
 		try {
 			boolean write = true;
@@ -120,12 +120,12 @@ public class FishingController {
 			String normalized = TextNormalizer.normalize(keyword);
 			if (!normalized.isEmpty()) hookKeywords.add(normalized);
 		}
-		countdownTicks = Math.max(20, number(p, "batas_menunggu_reel_tick", 200));
+		countdownTicks = Math.max(0, number(p, "tunda_shift_tick", 0));
 		spamInterval = Math.max(HOLD_TICKS + 1, number(p, "interval_shift_tick", 40));
 		pullHold = Math.max(1, number(p, "tahan_shift_tick", 2));
 		pullGap = Math.max(1, number(p, "jeda_shift_tick", 1));
-		recastDelay = Math.max(1, number(p, "jeda_lempar_ulang_tick", 10));
-		resultTimeout = Math.max(20, number(p, "batas_tunggu_hasil_tick", 300));
+		recastDelay = Math.max(1, number(p, "jeda_lempar_ulang_tick", 5));
+		resultTimeout = Math.max(20, number(p, "batas_tunggu_hasil_tick", 400));
 	}
 
 	private static int number(Properties p, String key, int fallback) {
@@ -294,7 +294,7 @@ public class FishingController {
 				}
 			}
 			case AFTER_HOOK -> {
-				// Hitung mundur 3-2-1: diam saja, setelah itu spam Shift (jongkok).
+				// Setelah klik kanan langsung spam Shift (jeda bisa diatur lewat tunda_shift_tick).
 				if (stateTicks >= countdownTicks) {
 					setState(State.PULL);
 					spamTimer = 0;

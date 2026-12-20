@@ -1,4 +1,4 @@
-# Costume Fishing Auto (Alpha 0.8)
+# Costume Fishing Auto (Alpha 0.9)
 
 Mod client Fabric (Minecraft 1.21.10, butuh Fabric API) untuk Costume Fishing di Crispy Network.
 
@@ -9,9 +9,9 @@ Mod client Fabric (Minecraft 1.21.10, butuh Fabric API) untuk Costume Fishing di
 4. Tekan **K** lagi untuk berhenti.
 
 ## Alur
-Lempar kail (manual, sekali) -> tunggu -> `RIGHT CLICK NOW!` -> klik kanan otomatis -> `GET READY... 3 2 1` (diam) -> `REEL IT IN! Repeatedly SNEAK to pull!` -> spam Shift (jongkok) -> selesai (tali pancing hilang / subtitle `xx cm | RARITY`) -> lempar ulang -> ulangi.
+Lempar kail (manual, sekali) -> `RIGHT CLICK NOW!` -> klik kanan otomatis -> langsung spam Shift (6-7 kali per detik) -> tali pancing hilang -> lempar ulang -> ulangi.
 
-Mod menganggap ikan selesai saat tali pancing hilang, jadi tidak bergantung pada teks rarity/costume.
+Subtitle hasil tangkapan (`xx cm | RARITY`) dan `IT GOT AWAY!` juga dikenali sebagai tanda selesai.
 
 ## Pengaturan
 `config/costume-fishing-auto.properties` dibuat saat game pertama dijalankan. Dibaca ulang setiap mod diaktifkan.
