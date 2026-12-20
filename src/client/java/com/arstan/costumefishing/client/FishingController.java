@@ -28,8 +28,11 @@ public class FishingController {
 	private static final int HOLD_TICKS = 4;
 	/** Tali pancing harus hilang selama ini (tick) sebelum dianggap selesai. */
 	private static final int GONE_TICKS = 6;
+	/** Kalau setelah lempar otomatis tali belum muncul, klik lagi tiap ini (tick), maksimal MAX_CAST_RETRIES kali. */
+	private static final int CAST_RETRY_TICKS = 30;
+	private static final int MAX_CAST_RETRIES = 8;
 
-	private static final String CONFIG_VERSION = "5";
+	private static final String CONFIG_VERSION = "6";
 	/** Subtitle hasil tangkapan, mis. "9324.5cm | COMMON" (sudah dinormalisasi). */
 	private static final Pattern CATCH_SIZE = Pattern.compile("\\dCM\\b");
 
@@ -49,7 +52,7 @@ public class FishingController {
 	private List<String> catchKeywords = new ArrayList<>();
 	private List<String> failKeywords = new ArrayList<>();
 	private int spamInterval = 40;
-	private int recastDelay = 5;
+	private int recastDelay = 10;
 	private int resultTimeout = 400;
 	private int pullHold = 2;
 	private int pullGap = 1;
@@ -62,6 +65,8 @@ public class FishingController {
 	private boolean bobberSeen;
 	private boolean lastBobber;
 	private int goneTicks;
+	private boolean autoCast;
+	private int castRetries;
 
 	public void loadConfig() {
 		Path file = FabricLoader.getInstance().getConfigDir().resolve("costume-fishing-auto.properties");
@@ -75,7 +80,7 @@ public class FishingController {
 		p.setProperty("tunda_shift_tick", "0");
 		p.setProperty("tahan_shift_tick", "2");
 		p.setProperty("jeda_shift_tick", "1");
-		p.setProperty("jeda_lempar_ulang_tick", "5");
+		p.setProperty("jeda_lempar_ulang_tick", "10");
 		p.setProperty("batas_tunggu_hasil_tick", "400");
 		p.setProperty("interval_shift_tick", "40");
 		try {
@@ -124,7 +129,7 @@ public class FishingController {
 		spamInterval = Math.max(HOLD_TICKS + 1, number(p, "interval_shift_tick", 40));
 		pullHold = Math.max(1, number(p, "tahan_shift_tick", 2));
 		pullGap = Math.max(1, number(p, "jeda_shift_tick", 1));
-		recastDelay = Math.max(1, number(p, "jeda_lempar_ulang_tick", 5));
+		recastDelay = Math.max(1, number(p, "jeda_lempar_ulang_tick", 10));
 		resultTimeout = Math.max(20, number(p, "batas_tunggu_hasil_tick", 400));
 	}
 
@@ -149,6 +154,7 @@ public class FishingController {
 		hookRequested = false;
 		bobberSeen = false;
 		goneTicks = 0;
+		autoCast = false;
 		// Mode "Sneak: Toggle" membuat tekan/lepas tidak bekerja, jadi dipaksa Hold selama mod aktif.
 		savedToggleCrouch = client.options.toggleCrouch().get();
 		client.options.toggleCrouch().set(false);
@@ -290,6 +296,8 @@ public class FishingController {
 					hookCooldown = 40;
 					bobberSeen = false;
 					goneTicks = 0;
+					autoCast = true;
+					castRetries = 0;
 					setState(State.WAIT_PROMPT);
 				}
 			}
@@ -300,7 +308,23 @@ public class FishingController {
 					spamTimer = 0;
 				}
 			}
-			case WAIT_PROMPT -> { }
+			case WAIT_PROMPT -> {
+				// Lempar otomatis tapi tali tidak muncul (klik diabaikan server) -> coba lagi.
+				if (autoCast) {
+					if (bobberSeen) {
+						autoCast = false;
+					} else if (stateTicks >= CAST_RETRY_TICKS && client.screen == null) {
+						if (++castRetries > MAX_CAST_RETRIES) {
+							stop(client);
+							say(client, "Auto Fishing: OFF - kail gagal dilempar");
+							return;
+						}
+						if (debug) LOGGER.info("DEBUG [mod] tali belum muncul, lempar ulang (percobaan {})", castRetries);
+						((MinecraftInvoker) client).costumefishing$startUseItem();
+						stateTicks = 0;
+					}
+				}
+			}
 		}
 	}
 

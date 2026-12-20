@@ -1,1 +1,1 @@
-Alpha 0.9: alur disederhanakan. Lempar manual -> klik kanan otomatis -> langsung spam Shift (6-7 kali per detik) -> begitu tali pancing hilang, langsung lempar lagi (loop). Config lama diganti otomatis. Fabric 1.21.10, butuh Fabric API.
+Alpha 0.10: perbaikan loop berhenti setelah ikan selesai. Jeda lempar ulang kembali 0,5 detik, dan kalau tali pancing belum muncul setelah lempar otomatis, mod mencoba melempar lagi (maks 8 kali). Config lama diganti otomatis. Fabric 1.21.10, butuh Fabric API.
